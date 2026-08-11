@@ -1,28 +1,31 @@
 'use client';
 
 import { useState } from 'react';
-import { KeyRound, LogOut, Menu } from 'lucide-react';
+import { KeyRound, LogOut, Menu, ChevronDown, Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/store/appStore';
 import { NotificacionesBell } from '@/components/layout/NotificacionesBell';
 import { CambiarPasswordModal } from '@/components/layout/CambiarPasswordModal';
+import { RoleBadge } from '@/components/shared/RoleBadge';
 import { cn } from '@/lib/utils';
 
-const rolColors: Record<string, string> = {
-  Administrador: 'bg-violet-500/20 text-violet-300 border-violet-500/30',
-  'Gerencia General': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-  Comercial: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-  Ingeniería: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-  Logística: 'bg-green-500/20 text-green-300 border-green-500/30',
-  Producción: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
-  Finanzas: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-  'Solo Lectura': 'bg-slate-500/20 text-slate-300 border-slate-500/30',
+// Iniciales para el avatar: primeras letras de los dos primeros nombres.
+const iniciales = (nombre: string): string => {
+  const letras = nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+  return letras || '?';
 };
 
 export const Topbar = () => {
   const router = useRouter();
   const { user, setUser, sidebarCollapsed, mobileSidebarOpen, setMobileSidebarOpen } = useAppStore();
   const [showPassword, setShowPassword] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -59,43 +62,91 @@ export const Topbar = () => {
         {/* Notifications bell */}
         <NotificacionesBell />
 
-        {/* User info */}
+        {/* Menú de perfil: al abrirlo muestra nombre completo, rol y correo.
+            El botón solo lleva avatar + nombre corto para no romper la barra. */}
         {user && (
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="text-right hidden xs:block">
-              <p className="text-sm font-medium text-white truncate max-w-[100px] sm:max-w-[160px]" title={user.nombre}>
-                {user.nombre}
-              </p>
-              <span
-                className={cn(
-                  'inline-block text-[10px] sm:text-xs px-2 py-0.5 rounded-full border leading-tight',
-                  rolColors[user.rol] || 'bg-slate-500/20 text-slate-300'
-                )}
-              >
-                {user.rol}
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              title="Mi perfil"
+              className={cn(
+                'flex items-center gap-2 p-1 sm:pr-2 rounded-lg border border-transparent hover:bg-slate-800 transition-colors',
+                menuOpen && 'bg-slate-800 border-slate-700'
+              )}
+            >
+              <span className="w-8 h-8 shrink-0 rounded-full bg-[var(--brand-amber)] flex items-center justify-center text-xs font-bold text-[#1a1206]">
+                {iniciales(user.nombre)}
               </span>
-            </div>
-            
-            {/* Fallback user avatar or tiny indicator for super small screens if xs:block is hidden */}
-            <div className="xs:hidden w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-blue-400">
-              {user.nombre.charAt(0)}
-            </div>
-
-            <button
-              onClick={() => setShowPassword(true)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
-              title="Cambiar mi contraseña"
-            >
-              <KeyRound className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="hidden sm:block text-sm font-medium text-white truncate max-w-[120px] text-left">
+                {user.nombre}
+              </span>
+              <ChevronDown
+                className={cn(
+                  'hidden sm:block w-4 h-4 text-slate-400 transition-transform',
+                  menuOpen && 'rotate-180'
+                )}
+              />
             </button>
 
-            <button
-              onClick={handleLogout}
-              className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
-              title="Cerrar sesión"
-            >
-              <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
+            {menuOpen && (
+              <>
+                {/* backdrop para cerrar al hacer click afuera (mismo patrón que la campanita) */}
+                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-72 bg-[var(--navy2)] border border-slate-800 rounded-xl shadow-xl z-50 overflow-hidden"
+                >
+                  {/* Identidad: nombre completo (sin truncar), rol y correo */}
+                  <div className="flex items-start gap-3 px-4 py-4 border-b border-slate-800">
+                    <span className="w-10 h-10 shrink-0 rounded-full bg-[var(--brand-amber)] flex items-center justify-center text-sm font-bold text-[#1a1206]">
+                      {iniciales(user.nombre)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-white break-words leading-snug">
+                        {user.nombre}
+                      </p>
+                      <div className="mt-1.5">
+                        <RoleBadge rol={user.rol} />
+                      </div>
+                      <p className="mt-2 text-xs text-slate-400 flex items-start gap-1.5">
+                        <Mail className="w-3.5 h-3.5 mt-px shrink-0" />
+                        <span className="break-all">{user.email}</span>
+                      </p>
+                      {/* El área solo se muestra si aporta algo distinto del rol */}
+                      {user.area && user.area !== user.rol && (
+                        <p className="mt-1 text-xs text-slate-500">Área: {user.area}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Acciones de la cuenta */}
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setShowPassword(true);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                  >
+                    <KeyRound className="w-4 h-4 text-slate-400" />
+                    Cambiar mi contraseña
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-red-500/10 hover:text-red-400 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4 text-slate-400" />
+                    Cerrar sesión
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
