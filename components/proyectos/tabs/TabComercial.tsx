@@ -4,14 +4,14 @@ import { useState, useRef } from 'react';
 import { Calendar, DollarSign, FileText, MessageSquare, Save, FileSpreadsheet, Upload, X, Loader2, Paperclip, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { WorkBook } from 'xlsx';
-import { Proyecto } from '@/types';
+import { Proyecto, Documento } from '@/types';
 import { useAppStore } from '@/store/appStore';
 import { can } from '@/lib/auth/permissions';
 import { DOC_PREFIX } from '@/lib/constants';
 import { subirDocumento } from '@/lib/utils/upload-documento';
 import { nextSyncToken, applyIfFresh } from '@/lib/utils/proyecto-sync';
 import { cn } from '@/lib/utils';
-import { fm } from '@/lib/utils/format';
+import { fm, fechaHora } from '@/lib/utils/format';
 import { parseMetradoSheet, listSheetsWithMateriales, suggestSheet, type MaterialParsed, type SheetOption } from '@/lib/utils/parse-metrado';
 
 const COMPROBANTE_PREFIX = DOC_PREFIX.comprobante;
@@ -28,6 +28,46 @@ interface Props {
   onUpdate: (p: Proyecto) => void;
 }
 
+// Versiones anteriores de un adjunto. Reemplazar una OC/especificación no borra
+// la previa: sigue guardada, así que se lista para que cualquier área pueda
+// descargarla (antes solo se veía la vigente y las otras eran inalcanzables).
+const VersionesPrevias = ({
+  docs,
+  prefix,
+  onDownload,
+}: {
+  docs: Documento[];
+  prefix: string;
+  onDownload: (storage_path: string | null | undefined) => void;
+}) => {
+  if (docs.length === 0) return null;
+  return (
+    <div className="mt-2 pt-2 border-t border-slate-700/60">
+      <p className="text-[11px] text-slate-500 mb-1">Versiones anteriores ({docs.length})</p>
+      <div className="space-y-1">
+        {docs.map((d) => (
+          <div key={d.id} className="flex items-center gap-2">
+            <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span className="flex-1 text-[11px] text-slate-400 truncate">
+              {(d.nombre || '').replace(prefix, '')}
+            </span>
+            {d.created_at && (
+              <span className="text-[10px] text-slate-500 shrink-0">{fechaHora(d.created_at)}</span>
+            )}
+            <button
+              onClick={() => onDownload(d.storage_path)}
+              title="Descargar"
+              className="p-0.5 text-slate-400 hover:text-white shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const TabComercial = ({ proyecto, onUpdate }: Props) => {
   const { user, moneda } = useAppStore();
   const canEdit = can(user, 'canEditComercial');
@@ -42,7 +82,12 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
   const [enviando, setEnviando] = useState(false);
 
   // ---- Comprobante del adelanto (toggle + subida) ----
-  const comprobante = (proyecto.documentos || []).find((d) => (d.nombre || '').startsWith(COMPROBANTE_PREFIX));
+  // Se listan TODAS las versiones: los documentos llegan ordenados por fecha
+  // descendente, así que la primera es la vigente y el resto son anteriores.
+  // Antes se usaba .find() y las versiones previas quedaban inaccesibles
+  // (seguían guardadas, pero sin forma de descargarlas desde la interfaz).
+  const comprobantes = (proyecto.documentos || []).filter((d) => (d.nombre || '').startsWith(COMPROBANTE_PREFIX));
+  const [comprobante, ...comprobantesPrevios] = comprobantes;
   const [mostrarComprobante, setMostrarComprobante] = useState(!!comprobante);
   const comprobanteInputRef = useRef<HTMLInputElement>(null);
   const [subiendoComp, setSubiendoComp] = useState(false);
@@ -179,8 +224,10 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
   };
 
   // ---- Adjuntos de Comercial: OC (Orden de Compra) y Especificaciones Técnicas ----
-  const oc = (proyecto.documentos || []).find((d) => (d.nombre || '').startsWith(DOC_PREFIX.oc));
-  const especificaciones = (proyecto.documentos || []).find((d) => (d.nombre || '').startsWith(DOC_PREFIX.especificaciones));
+  const ocs = (proyecto.documentos || []).filter((d) => (d.nombre || '').startsWith(DOC_PREFIX.oc));
+  const [oc, ...ocsPrevias] = ocs;
+  const especificacionesTodas = (proyecto.documentos || []).filter((d) => (d.nombre || '').startsWith(DOC_PREFIX.especificaciones));
+  const [especificaciones, ...especificacionesPrevias] = especificacionesTodas;
   const ocInputRef = useRef<HTMLInputElement>(null);
   const especInputRef = useRef<HTMLInputElement>(null);
   const [subiendoAdjunto, setSubiendoAdjunto] = useState<'oc' | 'espec' | null>(null);
@@ -207,16 +254,6 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ storage_path }),
-    });
-    if (res.ok) { const { url } = await res.json(); window.open(url, '_blank'); }
-  };
-
-  const handleDownloadComprobante = async () => {
-    if (!comprobante?.storage_path) return;
-    const res = await fetch('/api/documentos/download-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ storage_path: comprobante.storage_path }),
     });
     if (res.ok) { const { url } = await res.json(); window.open(url, '_blank'); }
   };
@@ -340,13 +377,18 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-800/50 border border-slate-700">
                   <Paperclip className="w-4 h-4 text-green-400 shrink-0" />
                   <span className="flex-1 text-xs text-white truncate">{comprobante.nombre.replace(COMPROBANTE_PREFIX, '')}</span>
-                  <button onClick={handleDownloadComprobante} title="Descargar" className="p-1 text-slate-400 hover:text-white">
+                  <button onClick={() => handleDownloadDoc(comprobante.storage_path)} title="Descargar" className="p-1 text-slate-400 hover:text-white">
                     <Download className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
                 <p className="text-xs text-slate-500 mb-1">Sin comprobante adjunto.</p>
               )}
+              <VersionesPrevias
+                docs={comprobantesPrevios}
+                prefix={COMPROBANTE_PREFIX}
+                onDownload={handleDownloadDoc}
+              />
               {canEdit && (
                 <>
                   <input
@@ -445,6 +487,7 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
             ) : (
               <p className="text-xs text-slate-500 mb-2">Sin OC adjunta.</p>
             )}
+            <VersionesPrevias docs={ocsPrevias} prefix={DOC_PREFIX.oc} onDownload={handleDownloadDoc} />
             {canEdit && (
               <>
                 <input ref={ocInputRef} type="file" accept=".pdf" className="hidden"
@@ -473,6 +516,11 @@ export const TabComercial = ({ proyecto, onUpdate }: Props) => {
             ) : (
               <p className="text-xs text-slate-500 mb-2">Sin especificaciones adjuntas.</p>
             )}
+            <VersionesPrevias
+              docs={especificacionesPrevias}
+              prefix={DOC_PREFIX.especificaciones}
+              onDownload={handleDownloadDoc}
+            />
             {canEdit && (
               <>
                 <input ref={especInputRef} type="file" accept=".pdf,.doc,.docx" className="hidden"
