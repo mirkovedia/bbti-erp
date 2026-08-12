@@ -39,6 +39,17 @@ eq(
   ['en_curso', 'pendiente', 'pendiente', 'pendiente', 'pendiente'],
   'sin firmas: solo la primera está en curso'
 );
+eq(
+  construirEtapas([
+    { etapa: 'ingenieria', confirmada_at: '2026-07-01T00:00:00.000Z' },
+    { etapa: 'logistica', confirmada_at: '2026-07-05T00:00:00.000Z' },
+    { etapa: 'produccion', confirmada_at: '2026-07-10T00:00:00.000Z' },
+    { etapa: 'pruebas', confirmada_at: '2026-07-15T00:00:00.000Z' },
+    { etapa: 'completado', confirmada_at: '2026-07-20T00:00:00.000Z' },
+  ]).map((e) => e.estado),
+  ['completada', 'completada', 'completada', 'completada', 'completada'],
+  'todas las etapas firmadas: ninguna queda en curso'
+);
 
 // ultimaNovedad — gana el evento más reciente de ambas fuentes
 eq(
@@ -109,6 +120,19 @@ eq(
 
 const sinTelefono = armarSeguimientoPublico({ ...datos, telefonoEmpresa: null }, { verPagos: true, verDocumentos: true, verContacto: true });
 eq(sinTelefono.contacto, { nombre: 'José Flores', whatsapp: null }, 'sin teléfono configurado el contacto no inventa número');
+
+// pagos: casos límite que no debían llegar tal cual al cliente
+const pagoExcedido = armarSeguimientoPublico(
+  { ...datos, monto: 1000, adelanto: 800, pagos: [{ monto: 700 }] },
+  { verPagos: true, verDocumentos: false, verContacto: false }
+);
+eq(pagoExcedido.pagos, { total: 1000, pagado: 1000, saldo: 0 }, 'lo pagado nunca supera el total aunque adelanto + pagos lo excedan');
+
+const montoNegativo = armarSeguimientoPublico(
+  { ...datos, monto: -500, adelanto: 0, pagos: [] },
+  { verPagos: true, verDocumentos: false, verContacto: false }
+);
+eq(montoNegativo.pagos, { total: 0, pagado: 0, saldo: 0 }, 'un monto negativo nunca se expone tal cual');
 
 console.log(`\n===== ${pass} OK / ${fail} fallos =====`);
 process.exit(fail ? 1 : 0);

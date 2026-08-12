@@ -153,7 +153,12 @@ export const armarSeguimientoPublico = (
   const confirmadas = new Set(d.confirmaciones.map((c) => c.etapa as EtapaFlujo));
   const entregado = confirmadas.has('completado');
 
-  const pagado = d.adelanto + d.pagos.reduce((s, p) => s + (p.monto ?? 0), 0);
+  // El total nunca se expone negativo (un monto mal cargado no debe llegar así al
+  // cliente) y lo pagado nunca supera el total aunque adelanto + pagos lo excedan:
+  // mismo criterio de acotado que ya se aplicaba al saldo.
+  const total = Math.max(0, Math.round(d.monto * 100) / 100);
+  const pagadoBruto = d.adelanto + d.pagos.reduce((s, p) => s + (p.monto ?? 0), 0);
+  const pagado = Math.max(0, Math.min(total, Math.round(pagadoBruto * 100) / 100));
 
   return {
     orden: d.orden,
@@ -164,9 +169,9 @@ export const armarSeguimientoPublico = (
     ultimaNovedad: ultimaNovedad(d.confirmaciones, d.subEtapas),
     pagos: o.verPagos
       ? {
-          total: d.monto,
-          pagado: Math.round(pagado * 100) / 100,
-          saldo: Math.max(0, Math.round((d.monto - pagado) * 100) / 100),
+          total,
+          pagado,
+          saldo: Math.max(0, Math.round((total - pagado) * 100) / 100),
         }
       : null,
     documentos: o.verDocumentos
