@@ -81,6 +81,7 @@ export interface Documento {
   subido_por_rol: string | null;
   estado: string | null;
   created_at: string;
+  publico?: boolean;
 }
 
 export type EtapaFlujo = 'ingenieria' | 'logistica' | 'produccion' | 'pruebas' | 'completado';
@@ -132,6 +133,7 @@ export interface Proyecto {
   };
   documentos?: Documento[];
   confirmaciones?: Confirmacion[];
+  enlace?: EnlaceSeguimiento | null;
 }
 
 export type TipoNotificacion = 'documento' | 'confirmacion' | 'datos' | 'hito';
@@ -145,4 +147,37 @@ export interface Notificacion {
   actor: string | null;
   leida: boolean;
   created_at: string;
+}
+
+export interface EnlaceSeguimiento {
+  token: string;
+  activo: boolean;
+  ver_pagos: boolean;
+  ver_documentos: boolean;
+  ver_fotos: boolean;
+  ver_contacto: boolean;
+  visitas: number;
+  ultima_visita: string | null;
+  created_at: string;
+}
+
+export type EstadoEtapaPublica = 'completada' | 'en_curso' | 'pendiente';
+
+export interface EtapaPublica {
+  nombre: string;
+  estado: EstadoEtapaPublica;
+  fecha: string | null;
+}
+
+/** Lo ÚNICO que sale al mundo. Se arma campo por campo (lista blanca). */
+export interface SeguimientoPublico {
+  orden: string;
+  cliente: string;
+  estado: string;
+  entrega: string | null;
+  etapas: EtapaPublica[];
+  ultimaNovedad: { texto: string; fecha: string } | null;
+  pagos: { total: number; pagado: number; saldo: number } | null;
+  documentos: { id: string; nombre: string }[];
+  contacto: { nombre: string; whatsapp: string | null } | null;
 }
