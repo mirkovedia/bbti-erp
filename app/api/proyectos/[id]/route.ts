@@ -45,11 +45,12 @@ async function buildFullProyecto(id: string) {
       observaciones: { orderBy: { fecha: 'desc' } },
       documentos: { orderBy: { created_at: 'desc' } },
       confirmaciones: true,
+      enlace: true,
     },
   });
   if (!p) return null;
 
-  const { comercial, ingenieria, materiales, produccion, etapas, finanzas, pagos, comentarios, observaciones, documentos, confirmaciones, ...proyecto } = p;
+  const { comercial, ingenieria, materiales, produccion, etapas, finanzas, pagos, comentarios, observaciones, documentos, confirmaciones, enlace, ...proyecto } = p;
 
   const fullProyecto = {
     ...proyecto,
@@ -60,6 +61,7 @@ async function buildFullProyecto(id: string) {
     finanzas: finanzas ? { ...finanzas, pagos } : null,
     documentos,
     confirmaciones,
+    enlace,
     estado: proyecto.estado,
   };
 
