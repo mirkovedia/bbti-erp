@@ -1210,11 +1210,16 @@ git commit -m "feat: descarga pública de documentos publicados, verificada por 
 
 **Files:**
 - Modify: `app/api/documentos/[id]/route.ts` (añadir `PATCH`)
+- Create: `components/shared/BotonPublicar.tsx`
 - Modify: `components/proyectos/tabs/TabIngenieria.tsx`
 - Modify: `components/proyectos/tabs/TabComercial.tsx`
 
 **Interfaces:**
-- Produces: `PATCH /api/documentos/[id]` con cuerpo `{ publico: boolean }`.
+- Produces: `PATCH /api/documentos/[id]` con cuerpo `{ publico: boolean }`; componente `BotonPublicar` con props `{ doc: Documento; onDone: () => Promise<void> | void }`.
+
+> El botón vive en un componente compartido, no copiado en cada pestaña: las
+> dos lo usan igual y duplicar la llamada al API en dos sitios garantiza que
+> se desincronicen.
 
 - [ ] **Step 1: Añadir el PATCH**
 
@@ -1259,50 +1264,83 @@ export async function PATCH(
 }
 ```
 
-- [ ] **Step 2: Botón de publicar en Ingeniería**
+- [ ] **Step 2: Crear el botón compartido**
 
-En `components/proyectos/tabs/TabIngenieria.tsx`, añadir `Eye` y `EyeOff` al import de `lucide-react`, y dentro del componente:
+Crear `components/shared/BotonPublicar.tsx`:
 
 ```tsx
-  const puedePublicar = can(user, 'canEditComercial');
-  const [publicando, setPublicando] = useState<string | null>(null);
+'use client';
 
-  const togglePublico = async (doc: Documento) => {
-    setPublicando(doc.id);
+import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import type { Documento } from '@/types';
+import { useAppStore } from '@/store/appStore';
+import { can } from '@/lib/auth/permissions';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  doc: Documento;
+  /** Se llama tras publicar/despublicar para que la pestaña recargue el proyecto. */
+  onDone: () => Promise<void> | void;
+}
+
+/**
+ * Publica o retira un documento del portal del cliente. Solo Comercial y
+ * Admin lo ven: un único responsable de lo que ve el cliente.
+ */
+export const BotonPublicar = ({ doc, onDone }: Props) => {
+  const { user } = useAppStore();
+  const [guardando, setGuardando] = useState(false);
+
+  if (!can(user, 'canEditComercial')) return null;
+
+  const alternar = async () => {
+    setGuardando(true);
     try {
       const res = await fetch(`/api/documentos/${doc.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ publico: !doc.publico }),
       });
-      if (res.ok) await refetch();
+      if (res.ok) await onDone();
     } finally {
-      setPublicando(null);
+      setGuardando(false);
     }
   };
+
+  return (
+    <button
+      onClick={alternar}
+      disabled={guardando}
+      title={doc.publico ? 'Visible para el cliente — clic para ocultar' : 'Oculto — clic para mostrarlo al cliente'}
+      className={cn(
+        'p-1.5 rounded-lg transition-colors disabled:opacity-50',
+        doc.publico ? 'text-green-400 hover:bg-green-500/10' : 'text-slate-500 hover:text-white hover:bg-slate-700'
+      )}
+    >
+      {doc.publico ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+    </button>
+  );
+};
 ```
 
-Y en la fila de cada documento (tanto en la lista de planos como en la de despiece), antes del botón de descargar:
+- [ ] **Step 3: Usarlo en ambas pestañas**
+
+En `components/proyectos/tabs/TabIngenieria.tsx`, importar `BotonPublicar` y colocarlo antes del botón de descargar, en la lista de planos y en la de despiece:
 
 ```tsx
-                {puedePublicar && (
-                  <button
-                    onClick={() => togglePublico(doc)}
-                    disabled={publicando === doc.id}
-                    title={doc.publico ? 'Visible para el cliente — clic para ocultar' : 'Oculto — clic para mostrarlo al cliente'}
-                    className={cn(
-                      'p-1.5 rounded-lg transition-colors disabled:opacity-50',
-                      doc.publico ? 'text-green-400 hover:bg-green-500/10' : 'text-slate-500 hover:text-white hover:bg-slate-700'
-                    )}
-                  >
-                    {doc.publico ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                  </button>
-                )}
+                <BotonPublicar doc={doc} onDone={refetch} />
 ```
 
-- [ ] **Step 3: Botón de publicar en Comercial**
+En `components/proyectos/tabs/TabComercial.tsx`, importarlo y colocarlo junto al botón de descarga del archivo vigente en las tarjetas de OC y de Especificaciones:
 
-En `components/proyectos/tabs/TabComercial.tsx` añadir el mismo `togglePublico` y `puedePublicar` (con `Eye`/`EyeOff` importados), y colocar el botón junto al de descarga del vigente en las tarjetas de OC y Especificaciones, con el mismo marcado del paso anterior.
+```tsx
+                <BotonPublicar doc={oc} onDone={refetch} />
+```
+
+```tsx
+                <BotonPublicar doc={especificaciones} onDone={refetch} />
+```
 
 - [ ] **Step 4: Probar a mano**
 
