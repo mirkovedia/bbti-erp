@@ -90,17 +90,23 @@ export async function proxy(request: NextRequest) {
   //   que verificar aquí.
   // Prefijos con frontera exacta ('/x' o '/x/...') para no matchear rutas
   // hermanas futuras (p. ej. /api/authorize) — esto es el gate de seguridad.
+  // esRutaPublica se calcula una sola vez y se reutiliza abajo para el
+  // X-Robots-Tag: si el bypass exige frontera exacta, el header no puede
+  // decidirse con un startsWith laxo que diverja de esa misma frontera.
+  const esRutaPublica =
+    pathname === '/seguimiento' || pathname.startsWith('/seguimiento/') ||
+    pathname === '/api/publico' || pathname.startsWith('/api/publico/');
+
   if (
     pathname === '/api/health' ||
     pathname === '/api/cron' || pathname.startsWith('/api/cron/') ||
     pathname === '/api/auth' || pathname.startsWith('/api/auth/') ||
     // Portal del cliente: enlace secreto, sin sesión. El token es la credencial.
-    pathname === '/seguimiento' || pathname.startsWith('/seguimiento/') ||
-    pathname === '/api/publico' || pathname.startsWith('/api/publico/')
+    esRutaPublica
   ) {
     const res = applySecurityHeaders(NextResponse.next({ request }));
     // Un enlace reenviado no debe acabar indexado en Google.
-    if (pathname.startsWith('/seguimiento') || pathname.startsWith('/api/publico')) {
+    if (esRutaPublica) {
       res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
     return res;
@@ -129,5 +135,16 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // El patrón anterior excluye archivos con extensión de imagen a propósito
+    // (para que /bbti-logo.png y demás estáticos de /public no pasen por el
+    // proxy y no se redirijan a /login). Pero un endpoint público puede
+    // servir un archivo con esas mismas extensiones (p. ej. un documento vía
+    // /api/publico/.../documento/...) y ese archivo necesita el proxy igual
+    // que cualquier otra ruta del portal: cabeceras de seguridad y, sobre
+    // todo, el X-Robots-Tag que motiva este bypass. Estas dos entradas
+    // fuerzan que /seguimiento/* y /api/publico/* SIEMPRE entren al proxy,
+    // sin excepción de extensión (el array es un OR de patrones).
+    '/seguimiento/:path*',
+    '/api/publico/:path*',
   ],
 };
