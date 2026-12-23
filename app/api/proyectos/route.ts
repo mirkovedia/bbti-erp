@@ -21,15 +21,17 @@ export async function GET(request: Request) {
         comercial: { select: { fecha_entrega: true, dias_plazo: true, adelanto: true, adelanto_fijado: true, metrado: true, alerta: true } },
         produccion: { select: { progreso: true } },
         confirmaciones: { select: { etapa: true, confirmada_por: true, confirmada_at: true } },
+        // Inicio y Reportes suman lo cobrado con esto
+        pagos: { select: { monto: true } },
       },
       orderBy: { created_at: 'desc' },
     });
 
     const hoy = new Date().toISOString().split('T')[0];
-    const formatted = proyectos.map((p) => {
+    const formatted = proyectos.map(({ pagos, ...p }) => {
       const confirmadas = new Set<EtapaFlujo>(p.confirmaciones.map((c) => c.etapa as EtapaFlujo));
       const estadoBase = computeEstadoFromConfirmaciones(confirmadas);
-      return { ...p, estado: aplicarRetraso(estadoBase, p.comercial?.fecha_entrega, hoy) };
+      return { ...p, finanzas: { pagos }, estado: aplicarRetraso(estadoBase, p.comercial?.fecha_entrega, hoy) };
     });
 
     return NextResponse.json(formatted);

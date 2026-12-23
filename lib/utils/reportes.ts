@@ -73,9 +73,10 @@ export const tendenciaMensual = (proyectos: Proyecto[]) => {
     .map(([mes, v]) => ({ mes, ordenes: v.ordenes, monto: v.monto }));
 };
 
-// Cobrado de un proyecto = adelanto de finanzas + suma de pagos.
+// Cobrado de un proyecto = adelanto + suma de pagos. El adelanto vigente es el de
+// `comercial` (el que se edita); el de `finanzas` solo se escribe al crear la orden.
 const cobradoDe = (p: Proyecto): number => {
-  const adelanto = p.finanzas?.adelanto ?? 0;
+  const adelanto = p.comercial?.adelanto ?? 0;
   const pagos = (p.finanzas?.pagos ?? []).reduce((acc, pago) => acc + (pago.monto || 0), 0);
   return adelanto + pagos;
 };

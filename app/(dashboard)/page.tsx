@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/appStore';
 import { fm, tiempoRelativo, fechaHora, diasRestantes } from '@/lib/utils/format';
+import { finanzasResumen } from '@/lib/utils/reportes';
 import { ProgressBar } from '@/components/shared/ProgressBar';
 import { Proyecto, EstadoProyecto } from '@/types';
 import { cn } from '@/lib/utils';
@@ -150,18 +151,12 @@ export default function DashboardPage() {
   // Calcular KPIs
   const kpis = useMemo(() => {
     const totalCount = proyectos.length;
-    const totalMonto = proyectos.reduce((acc, p) => acc + (p.monto || 0), 0);
     const avgProgreso = totalCount
       ? Math.round(proyectos.reduce((acc, p) => acc + (p.produccion?.progreso || 0), 0) / totalCount)
       : 0;
 
-    // Plata realmente en caja: adelantos + pagos registrados
-    const cobrado = proyectos.reduce((acc, p) => {
-      const adelanto = p.finanzas?.adelanto || 0;
-      const pagos = (p.finanzas?.pagos || []).reduce((s, pg) => s + (pg.monto || 0), 0);
-      return acc + adelanto + pagos;
-    }, 0);
-    const porCobrar = Math.max(0, totalMonto - cobrado);
+    // Misma cuenta que Reportes: adelantos + pagos registrados
+    const { montoTotal: totalMonto, cobrado, pendiente: porCobrar } = finanzasResumen(proyectos);
 
     return {
       totalCount,

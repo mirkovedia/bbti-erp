@@ -39,6 +39,7 @@ jobs:
           npx tsx scripts/test-estado-proyecto.ts
           npx tsx scripts/test-flujo-confirmaciones.ts
           npx tsx scripts/test-vencimiento.ts
+          npx tsx scripts/test-reportes.ts
           npx tsx scripts/test-notificaciones.ts
           npx tsx scripts/test-session.ts
 
