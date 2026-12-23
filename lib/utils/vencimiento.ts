@@ -39,3 +39,12 @@ export const mensajeVencimiento = (
   tipo === 'retrasado'
     ? `${proyectoId} (${cliente}) está retrasado ${dias} día(s). Está en ${etapaLabel}.`
     : `${proyectoId} (${cliente}) vence en ${dias} día(s). Está en ${etapaLabel}.`;
+
+/** Aviso de una orden en el calendario. Una completada ya no vence ni cuenta días. */
+export const avisoEntrega = (estado: string, dias: number): { vencido: boolean; texto: string } => {
+  if (estado === 'COMPLETADO') return { vencido: false, texto: 'Completado' };
+  if (dias === 0) return { vencido: false, texto: 'Entrega hoy' };
+  return dias < 0
+    ? { vencido: true, texto: `Retrasado ${Math.abs(dias)} días` }
+    : { vencido: false, texto: `Faltan ${dias} días` };
+};

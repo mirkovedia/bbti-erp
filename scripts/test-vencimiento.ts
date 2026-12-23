@@ -1,5 +1,5 @@
 // Tests unitarios de las funciones puras de vencimiento.
-import { clasificarVencimiento, mensajeVencimiento, diasDeDiferencia } from '../lib/utils/vencimiento';
+import { avisoEntrega, clasificarVencimiento, mensajeVencimiento, diasDeDiferencia } from '../lib/utils/vencimiento';
 
 let pass = 0, fail = 0;
 const eq = (got: unknown, exp: unknown, msg: string) => {
@@ -33,6 +33,13 @@ eq(
   'PR-01-2026 (ACME) vence en 5 día(s). Está en Ingeniería.',
   'mensaje por_vencer'
 );
+
+// avisoEntrega (calendario)
+eq(avisoEntrega('COMPLETADO', -21), { vencido: false, texto: 'Completado' }, 'completado nunca figura retrasado');
+eq(avisoEntrega('COMPLETADO', 5), { vencido: false, texto: 'Completado' }, 'completado no cuenta días');
+eq(avisoEntrega('RETRASADO', -3), { vencido: true, texto: 'Retrasado 3 días' }, 'abierto y vencido → retrasado');
+eq(avisoEntrega('EN PRODUCCIÓN', 0), { vencido: false, texto: 'Entrega hoy' }, 'vence hoy → entrega hoy');
+eq(avisoEntrega('EN INGENIERÍA', 9), { vencido: false, texto: 'Faltan 9 días' }, 'a futuro → días que faltan');
 
 console.log(`\n===== ${pass} OK / ${fail} fallos =====`);
 process.exit(fail ? 1 : 0);

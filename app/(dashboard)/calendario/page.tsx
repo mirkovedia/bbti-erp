@@ -7,6 +7,7 @@ import { Proyecto } from '@/types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { fm } from '@/lib/utils/format';
 import { cn } from '@/lib/utils';
+import { avisoEntrega } from '@/lib/utils/vencimiento';
 
 // Días entre hoy y la fecha de entrega (negativo = vencido)
 const diasRestantes = (fecha: string): number => {
@@ -83,8 +84,7 @@ export default function CalendarioPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {conEntrega.map((p) => {
             const fecha = p.comercial!.fecha_entrega;
-            const dias = diasRestantes(fecha);
-            const vencido = dias < 0;
+            const { vencido, texto } = avisoEntrega(p.estado, diasRestantes(fecha));
             const progreso = p.produccion?.progreso || 0;
             const resp = (p.usuario_nombre || '').split(' ')[0] || '—';
 
@@ -115,7 +115,7 @@ export default function CalendarioPage() {
                     <p className={cn('text-lg font-bold', vencido ? 'text-red-400' : 'text-blue-200')}>{fmtFecha(fecha)}</p>
                     <p className={cn('text-xs flex items-center gap-1', vencido ? 'text-red-300' : 'text-slate-400')}>
                       {vencido && <AlertTriangle className="w-3 h-3" />}
-                      {dias === 0 ? 'Entrega hoy' : vencido ? `Retrasado ${Math.abs(dias)} días` : `Faltan ${dias} días`}
+                      {texto}
                     </p>
                   </div>
                 </div>
