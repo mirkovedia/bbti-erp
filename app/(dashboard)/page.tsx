@@ -27,6 +27,7 @@ import {
 import { useAppStore } from '@/store/appStore';
 import { fm, tiempoRelativo, fechaHora, diasRestantes } from '@/lib/utils/format';
 import { finanzasResumen } from '@/lib/utils/reportes';
+import { can } from '@/lib/auth/permissions';
 import { ProgressBar } from '@/components/shared/ProgressBar';
 import { Proyecto, EstadoProyecto } from '@/types';
 import { cn } from '@/lib/utils';
@@ -401,14 +402,16 @@ export default function DashboardPage() {
             <span className="text-2xl font-extrabold text-white font-mono tracking-tight">
               {fm(kpis.totalMonto)}
             </span>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className="text-emerald-400 font-medium">
-                Cobrado: <span className="font-mono font-bold">{fm(kpis.cobrado)}</span>
-              </span>
-              <span className="text-amber-400 font-medium">
-                Por cobrar: <span className="font-mono font-bold">{fm(kpis.porCobrar)}</span>
-              </span>
-            </div>
+            {can(user, 'canViewFinance') && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="text-emerald-400 font-medium">
+                  Cobrado: <span className="font-mono font-bold">{fm(kpis.cobrado)}</span>
+                </span>
+                <span className="text-amber-400 font-medium">
+                  Por cobrar: <span className="font-mono font-bold">{fm(kpis.porCobrar)}</span>
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

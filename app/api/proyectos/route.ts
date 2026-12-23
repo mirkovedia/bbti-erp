@@ -13,6 +13,9 @@ export async function GET(request: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
 
+    const permsMap = await getRolePermissionsServer();
+    const canViewFinance = permsMap[user.rol as Rol]?.canViewFinance ?? false;
+
     const verPapelera = new URL(request.url).searchParams.get('papelera') === '1';
 
     const proyectos = await prisma.proyectos.findMany({
@@ -21,7 +24,7 @@ export async function GET(request: Request) {
         comercial: { select: { fecha_entrega: true, dias_plazo: true, adelanto: true, adelanto_fijado: true, metrado: true, alerta: true } },
         produccion: { select: { progreso: true } },
         confirmaciones: { select: { etapa: true, confirmada_por: true, confirmada_at: true } },
-        // Inicio y Reportes suman lo cobrado con esto
+        // Inicio y Reportes suman lo cobrado con esto; solo sale si el rol ve finanzas
         pagos: { select: { monto: true } },
       },
       orderBy: { created_at: 'desc' },
@@ -31,7 +34,7 @@ export async function GET(request: Request) {
     const formatted = proyectos.map(({ pagos, ...p }) => {
       const confirmadas = new Set<EtapaFlujo>(p.confirmaciones.map((c) => c.etapa as EtapaFlujo));
       const estadoBase = computeEstadoFromConfirmaciones(confirmadas);
-      return { ...p, finanzas: { pagos }, estado: aplicarRetraso(estadoBase, p.comercial?.fecha_entrega, hoy) };
+      return { ...p, finanzas: canViewFinance ? { pagos } : null, estado: aplicarRetraso(estadoBase, p.comercial?.fecha_entrega, hoy) };
     });
 
     return NextResponse.json(formatted);

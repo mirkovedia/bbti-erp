@@ -7,6 +7,8 @@ import type { Proyecto } from '@/types';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { fm } from '@/lib/utils/format';
 import { finanzasResumen, montoPorEstado, topClientes, topProyectos } from '@/lib/utils/reportes';
+import { can } from '@/lib/auth/permissions';
+import { useAppStore } from '@/store/appStore';
 import { ESTADO_COLORS } from './TabGeneral';
 
 const tooltipStyle = {
@@ -21,6 +23,7 @@ interface TabFinancieroProps {
 }
 
 export const TabFinanciero = ({ proyectos }: TabFinancieroProps) => {
+  const canViewFinance = can(useAppStore((s) => s.user), 'canViewFinance');
   const resumen = useMemo(() => finanzasResumen(proyectos), [proyectos]);
   const montoEstado = useMemo(
     () => montoPorEstado(proyectos).filter((d) => d.monto > 0),
@@ -40,8 +43,12 @@ export const TabFinanciero = ({ proyectos }: TabFinancieroProps) => {
 
   const kpis = [
     { label: 'Monto Total', value: fm(resumen.montoTotal), icon: DollarSign, color: 'text-cyan-400' },
-    { label: 'Cobrado', value: fm(resumen.cobrado), icon: Wallet, color: 'text-green-400' },
-    { label: 'Pendiente', value: fm(resumen.pendiente), icon: Clock, color: 'text-amber-400' },
+    ...(canViewFinance
+      ? [
+          { label: 'Cobrado', value: fm(resumen.cobrado), icon: Wallet, color: 'text-green-400' },
+          { label: 'Pendiente', value: fm(resumen.pendiente), icon: Clock, color: 'text-amber-400' },
+        ]
+      : []),
     { label: 'Ticket Promedio', value: fm(resumen.ticket), icon: Receipt, color: 'text-blue-400' },
   ];
 
